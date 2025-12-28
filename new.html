@@ -1,0 +1,176 @@
+<svg
+  id="svg"
+  width="1000"
+  height="500"
+  viewBox="0 0 1000 500"
+  fill="none"
+  style="border: 2px solid black"
+  xmlns="http://www.w3.org/2000/svg"
+></svg>
+<script>
+  //things depend on probability
+  const board = document.getElementById("svg");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("stroke", "black");
+  path.setAttribute("stroke-width", "5");
+  board.append(path);
+
+  var hor_segments = {}; //inserted at runtime
+  var ver_segments = {};
+  var nodes = []; //this contains refernces to hor/ver segments
+  //
+  //
+  //
+  const rmv_h = (y) => hor_segments[y].pop();
+  const rmv_v = (x) => ver_segments[x].pop();
+
+  function r(min, max, multiple) {
+    // Scale min and max down to multiples
+    let scaledMin = Math.ceil(min / multiple);
+    let scaledMax = Math.floor(max / multiple);
+
+    // Generate random integer in the scaled range
+    let r = Math.floor(Math.random() * (scaledMax - scaledMin + 1)) + scaledMin;
+
+    // Multiply back to get a multiple
+    return r * multiple;
+  }
+
+  function mov_h(v, x, y) {
+    (hor_segments[y] = hor_segments[y] || []).push([x, v]);
+  }
+  function mov_v(v, x, y) {
+    (ver_segments[x] = ver_segments[x] || []).push([y, v]);
+  }
+  // const lo = Math.min(v, y);
+  // const hi = Math.max(v, y);
+
+  function sleep(ms) {
+    return new Promise((r) => setTimeout(r, ms));
+  }
+
+  // Example: multiples of 5 between 10 and 50
+
+  const MIN_DIST = 5;
+  curr_coord = { x: 500, y: 250 };
+  var str = "M" + curr_coord.x + " " + curr_coord.y + " ";
+  let oldL = 0;
+  let newL = 0;
+
+  async function run() {
+    for (let i = 0; i < 1000; i++) {
+      if (Math.random() > 0.5) {
+        //check with (Math.random() > 0.5 ? r(-30, -10, 5) : r(10, 30, 5));
+        let n =
+          curr_coord.x +
+          (Math.random() < 0.5 ? r(-40, -10, 10) : r(10, 40, 10));
+
+        //
+        mov_h(n, curr_coord.x, curr_coord.y); //first push
+
+        if (
+          intersects(hor_segments, ver_segments, n, curr_coord.x, curr_coord.y)
+        ) {
+          rmv_h(curr_coord.y);
+          continue;
+        }
+
+        str += "H" + n + " ";
+        curr_coord.x = n;
+        //
+      } else {
+        let n =
+          curr_coord.y +
+          (Math.random() > 0.5 ? r(-40, -10, 10) : r(10, 40, 10));
+
+        mov_v(n, curr_coord.x, curr_coord.y); //first push
+
+        if (
+          intersects(ver_segments, hor_segments, n, curr_coord.y, curr_coord.x)
+        ) {
+          rmv_v(curr_coord.x);
+          continue;
+        }
+
+        str += "V" + n + " ";
+        curr_coord.y = n;
+      }
+      path.setAttribute("d", str);
+      if (newL) oldL = newL;
+
+      newL = Math.trunc(path.getTotalLength());
+      genCircle(path, newL, oldL);
+      await sleep(100);
+    }
+
+    for (let i = 0; i < nodes.length; i++) {
+      const g = nodes[Math.trunc(Math.random() * nodes.length)];
+      str += "M " + g.x + " " + g.y;
+      console.log(g);
+      curr_coord.x = g.x;
+      curr_coord.y = g.y;
+      await run();
+    }
+  }
+
+  function genCircle(p, n, o) {
+    let l = (o + n) / 2;
+
+    const j = p.getPointAtLength(l);
+
+    if (Math.random() > 0.75) {
+      if (nodes.length < 10) {
+        nodes.push({ x: j.x, y: j.y });
+      }
+    }
+  }
+
+  run();
+
+  function intersects(x_segments, y_segments, a, b, c) {
+    //
+    const lo1 = Math.min(a, b); //start
+    const hi1 = Math.max(a, b); //end
+
+    //a is the new coord, b is the old, so we check a
+    for (let i = 0; i < x_segments[c].length - 1; i++) {
+      //
+      const [p1, p2] = x_segments[c][i]; // all h bars at y = c
+
+      const lo2 = Math.min(p1, p2);
+      const hi2 = Math.max(p1, p2);
+      //for checking if too close <-h->
+
+      //fails at 0, so actually mindist - 1 check
+      //if (MIN_DIST - Math.max(lo2 - a, a - hi2)) return true; // avoids math.abs
+
+      //colinear intersection check (includes self-intersection)
+      if (Math.max(lo1, lo2) <= Math.min(hi1, hi2)) return true; // use = for endpoints
+    }
+
+    for (let i = lo1; i <= hi1; i++) {
+      if (i == b) continue; //b is old coord, so skip that coord
+      //
+      //checks if c lies between p1 and p2 for a given ver_segment
+      if (y_segments[i]?.some(([p1, p2]) => (c - p1) * (c - p2) <= 0)) {
+        return true; //(intersect? so push it back for non-intersect)
+      }
+      //if this point reached then different y but intersection
+    }
+
+    return false; // no intersection
+  }
+
+  //recursive part
+  // const circle = document.createElementNS(
+  //   "http://www.w3.org/2000/svg",
+  //   "circle"
+  // );
+  // circle.setAttribute("r", 20);
+  // circle.setAttribute("fill", "red");
+  // circle.setAttribute("stroke", "black");
+  // circle.setAttribute("cx", 500);
+  // circle.setAttribute("cy", 200);
+  // svg.append(circle);
+  //https://www.instagram.com/reel/DSp0ssHjHOV/?utm_source=ig_web_copy_link&igsh=NTc4MTIwNjQ2YQ==
+</script>
